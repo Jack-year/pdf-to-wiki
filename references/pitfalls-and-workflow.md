@@ -55,6 +55,21 @@
 - **现象**：两次都输出到 `raw/book/` 而非 CLAUDE.md 规定的 `raw/books/`
 - **解决**：在 SKILL.md 中硬约束输出路径
 
+### 坑 11：Figure X.Y 缺图 — 跨节图片归属错误
+- **现象**：Ch4 §4.1 正文引用 Figure 4.1，但图在 Ch04_intro 中。章节拆分后 4.1 节 0 图片。
+- **根因**：MinerU 将 `![](images/xxx)` 放在章介绍段，split_book.py 按文本范围归属图片，导致图片属错了节
+- **解决**：拆分后必须运行图片一致性检查——逐节确认每个 "Figure X.Y" 引用旁边有 `![]()` 图片
+
+### 坑 12：`![](filename)` 缺少 `images/` 路径前缀
+- **现象**：自动修复脚本写成了 `![](file.jpg)` 而非 `![](images/file.jpg)`，图片无法显示
+- **根因**：修复图片引用的脚本必须使用 `images/` 前缀
+- **解决**：任何图片引用路径必须是 `images/<hash>.jpg`
+
+### 坑 13：中文版图片不同步
+- **现象**：英文版修复了图，中文 `_zh` 目录没有同步
+- **根因**：翻译时复制了图片，但修复时只改了英文版
+- **解决**：图片修复必须同时在英文和中文目录执行
+
 ## 两次实战对比
 
 | 维度 | CODEV软件及应用 | Fundamental Optical Design |
@@ -66,3 +81,23 @@
 | 拆分方式 | 手动逐文件 Write | Python 自动 281 节 |
 | 章数 | 无章（9 个主题节） | 13 章 + 前言/符号表 |
 | 主要踩坑 | 首次安装、路径嵌套 | 编码问题、TOC混叠、LaTeX污染 |
+
+## MinerU API 踩坑（mineru-open-api）
+
+### 坑 14：extract 输出结构与本地 MinerU 不同
+- **现象**：本地输出在 `auto/` 子目录，API 输出结构可能不同
+- **根因**：API 和本地 CLI 是两套独立的输出逻辑，目录结构未必一致
+- **解决**：始终用 `Get-ChildItem -Recurse -Filter '*.md'` 通配定位实际 .md 文件，不假设固定路径
+
+### 坑 15：Token 过期或未配置 → extract 静默失败
+- **现象**：`mineru-open-api extract` 无 Token 时报错退出
+- **根因**：`extract` 命令需要有效的 API Token
+- **解决**：
+  1. Step 0 预检时运行 `mineru-open-api status` 检测 Token 状态
+  2. 未配置时主动降级为本地 `mineru.exe`
+  3. 提示用户运行 `mineru-open-api auth` 完成认证
+
+### 坑 16：API 网络超时
+- **现象**：大 PDF 通过 API 转换时因网络超时中断
+- **根因**：默认超时 300s，大文件可能不够
+- **解决**：大 PDF 使用 `--timeout 600` 或更高；`extract` 大文件考虑 `run_in_background`
